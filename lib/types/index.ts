@@ -1,6 +1,5 @@
-// نظام الأنواع الموحد لتطبيق لقاء
+// نظام الأنواع الموحد والمحسن لتطبيق لقاء
 export type UserRole = "guest" | "member" | "moderator" | "admin" | "super_admin" | "master"
-
 export type RoomPlan = "basic" | "silver" | "gold" | "premium"
 
 export interface User {
@@ -40,6 +39,8 @@ export interface RoomSettings {
   allowFileSharing: boolean
   moderationEnabled: boolean
   welcomeMessage?: string
+  maxParticipants: number
+  allowPrivateMessages: boolean
 }
 
 export interface RoomParticipant {
@@ -84,7 +85,7 @@ export interface RoomPlanDefinition {
   features: string[]
 }
 
-// تعريف خطط الغرف
+// تعريف خطط الغرف المحسنة
 export const ROOM_PLANS: RoomPlanDefinition[] = [
   {
     id: "premium",
@@ -93,7 +94,14 @@ export const ROOM_PLANS: RoomPlanDefinition[] = [
     color: "#8B5CF6",
     maxUsers: 1000,
     price: 99,
-    features: ["جميع الميزات", "تسجيل الجلسات", "تحليلات متقدمة", "دعم VIP"]
+    features: [
+      "جميع الميزات",
+      "تسجيل الجلسات",
+      "تحليلات متقدمة",
+      "دعم VIP 24/7",
+      "API متقدم",
+      "تخصيص كامل"
+    ]
   },
   {
     id: "gold",
@@ -102,7 +110,13 @@ export const ROOM_PLANS: RoomPlanDefinition[] = [
     color: "#F59E0B",
     maxUsers: 500,
     price: 49,
-    features: ["دردشة نصية", "بث صوتي ومرئي", "هدايا افتراضية", "إدارة متقدمة"]
+    features: [
+      "دردشة نصية وصوتية ومرئية",
+      "هدايا افتراضية",
+      "إدارة متقدمة للأدوار",
+      "تحليلات أساسية",
+      "دعم فني"
+    ]
   },
   {
     id: "silver",
@@ -111,7 +125,12 @@ export const ROOM_PLANS: RoomPlanDefinition[] = [
     color: "#9CA3AF",
     maxUsers: 200,
     price: 19,
-    features: ["دردشة نصية", "بث صوتي", "رموز تعبيرية متقدمة"]
+    features: [
+      "دردشة نصية وصوتية",
+      "إدارة أساسية للأدوار",
+      "رموز تعبيرية متقدمة",
+      "دعم مجتمعي"
+    ]
   },
   {
     id: "basic",
@@ -120,55 +139,68 @@ export const ROOM_PLANS: RoomPlanDefinition[] = [
     color: "#6B7280",
     maxUsers: 50,
     price: 0,
-    features: ["دردشة نصية", "استماع للبث", "رموز تعبيرية أساسية"]
+    features: [
+      "دردشة نصية",
+      "استماع للبث",
+      "رموز تعبيرية أساسية",
+      "دعم مجتمعي"
+    ]
   }
 ]
 
-// تعريف الأدوار والصلاحيات
+// تعريف الأدوار والصلاحيات المحسن
 export const ROLE_DEFINITIONS: Record<UserRole, {
   nameAr: string
   color: string
   hierarchy: number
   permissions: string[]
+  description: string
 }> = {
   guest: {
     nameAr: "ضيف",
     color: "#9CA3AF",
     hierarchy: 1,
-    permissions: ["chat", "listen"]
+    permissions: ["chat", "listen", "react"],
+    description: "مستخدم مؤقت بصلاحيات محدودة"
   },
   member: {
     nameAr: "عضو",
     color: "#10B981",
     hierarchy: 2,
-    permissions: ["chat", "listen", "speak", "react"]
+    permissions: ["chat", "listen", "speak", "react", "upload"],
+    description: "عضو مسجل بصلاحيات أساسية"
   },
   moderator: {
     nameAr: "مشرف",
     color: "#3B82F6",
     hierarchy: 3,
-    permissions: ["chat", "listen", "speak", "react", "mute", "warn"]
+    permissions: ["chat", "listen", "speak", "react", "upload", "mute", "warn", "delete_messages"],
+    description: "مشرف بصلاحيات إدارة المحتوى"
   },
   admin: {
     nameAr: "أدمن",
     color: "#8B5CF6",
     hierarchy: 4,
-    permissions: ["chat", "listen", "speak", "react", "mute", "warn", "kick", "manage_speakers"]
+    permissions: ["chat", "listen", "speak", "react", "upload", "mute", "warn", "kick", "manage_speakers", "delete_messages"],
+    description: "أدمن بصلاحيات إدارية متقدمة"
   },
   super_admin: {
     nameAr: "سوبر أدمن",
     color: "#EF4444",
     hierarchy: 5,
-    permissions: ["chat", "listen", "speak", "react", "mute", "warn", "kick", "manage_speakers", "ban", "assign_roles"]
+    permissions: ["chat", "listen", "speak", "react", "upload", "mute", "warn", "kick", "ban", "assign_roles", "manage_speakers", "delete_messages"],
+    description: "سوبر أدمن بصلاحيات إدارية شاملة"
   },
   master: {
     nameAr: "ماستر",
     color: "#F59E0B",
     hierarchy: 6,
-    permissions: ["all"]
+    permissions: ["all"],
+    description: "مالك الغرفة بتحكم كامل"
   }
 }
 
+// دوال مساعدة محسنة
 export function hasPermission(userRole: UserRole, permission: string): boolean {
   const rolePerms = ROLE_DEFINITIONS[userRole].permissions
   return rolePerms.includes("all") || rolePerms.includes(permission)
@@ -176,4 +208,29 @@ export function hasPermission(userRole: UserRole, permission: string): boolean {
 
 export function canManageUser(managerRole: UserRole, targetRole: UserRole): boolean {
   return ROLE_DEFINITIONS[managerRole].hierarchy > ROLE_DEFINITIONS[targetRole].hierarchy
+}
+
+export function getRoleDisplayName(role: UserRole): string {
+  return ROLE_DEFINITIONS[role].nameAr
+}
+
+export function getRoleColor(role: UserRole): string {
+  return ROLE_DEFINITIONS[role].color
+}
+
+export function validateRoomSettings(settings: RoomSettings, plan: RoomPlan): boolean {
+  const planData = ROOM_PLANS.find(p => p.id === plan)
+  if (!planData) return false
+
+  // التحقق من الحد الأقصى للمستخدمين
+  if (settings.maxParticipants > planData.maxUsers) {
+    return false
+  }
+
+  // التحقق من الميزات المتاحة
+  if (plan === "basic" && (settings.allowVideoChat || settings.allowFileSharing)) {
+    return false
+  }
+
+  return true
 }

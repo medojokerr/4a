@@ -1,12 +1,19 @@
-// خادم WebSocket للاتصال المباشر - مبسط ومحسن
+// خادم WebSocket محسن للاتصال المباشر
 const WebSocket = require('ws')
 const http = require('http')
+const { performance } = require('perf_hooks')
 
 class LeqaaWebSocketServer {
   constructor(port = 8080) {
     this.port = port
     this.rooms = new Map() // roomId -> Set of connections
     this.users = new Map() // userId -> connection info
+    this.stats = {
+      totalConnections: 0,
+      activeConnections: 0,
+      messagesCount: 0,
+      startTime: Date.now()
+    }
     this.server = null
     this.wss = null
   }
@@ -20,11 +27,20 @@ class LeqaaWebSocketServer {
 
     this.wss.on('connection', (ws) => {
       console.log('[Leqaa] اتصال WebSocket جديد')
+      this.stats.totalConnections++
+      this.stats.activeConnections++
       
       ws.on('message', (data) => {
         try {
+          const startTime = performance.now()
           const message = JSON.parse(data.toString())
           this.handleMessage(ws, message)
+          const endTime = performance.now()
+          
+          // تسجيل الأداء
+          if (endTime - startTime > 100) {
+            console.warn(`[Leqaa] رسالة بطيئة: ${endTime - startTime}ms`)
+          }
         } catch (error) {
           console.error('[Leqaa] خطأ في تحليل الرسالة:', error)
           ws.send(JSON.stringify({
@@ -35,6 +51,7 @@ class LeqaaWebSocketServer {
       })
 
       ws.on('close', () => {
+        this.stats.activeConnections--
         this.handleDisconnection(ws)
       })
 
@@ -76,6 +93,13 @@ class LeqaaWebSocketServer {
 
       case 'ping':
         ws.send(JSON.stringify({ type: 'pong', payload: {} }))
+        break
+      
+      case 'get-stats':
+        ws.send(JSON.stringify({ 
+          type: 'stats', 
+          payload: this.getServerStats() 
+        }))
         break
       
       default:
@@ -170,6 +194,14 @@ class LeqaaWebSocketServer {
       return
     }
 
+    // فلترة المحتوى
+    const filteredContent = this.filterContent(message.content)
+    if (filteredContent !== message.content) {
+      message.content = filteredContent
+    }
+
+    this.stats.messagesCount++
+
     // بث الرسالة لجميع المشاركين في الغرفة
     this.broadcastToRoom(roomId, {
       type: 'new-message',
@@ -196,6 +228,19 @@ class LeqaaWebSocketServer {
     }
   }
 
+  filterContent(content) {
+    // فلترة أساسية للمحتوى
+    const inappropriateWords = ['كلمة1', 'كلمة2'] // قائمة الكلمات المحظورة
+    let filtered = content
+    
+    inappropriateWords.forEach(word => {
+      const regex = new RegExp(word, 'gi')
+      filtered = filtered.replace(regex, '*'.repeat(word.length))
+    })
+    
+    return filtered
+  }
+
   broadcastToRoom(roomId, message, excludeConnection = null) {
     const roomConnections = this.rooms.get(roomId)
     if (roomConnections) {
@@ -205,16 +250,24 @@ class LeqaaWebSocketServer {
             connection.send(JSON.stringify(message))
           } catch (error) {
             console.error('[Leqaa] خطأ في إرسال الرسالة:', error)
+            // إزالة الاتصال المعطل
+            roomConnections.delete(connection)
           }
         }
       })
     }
   }
 
-  getRoomStats() {
+  getServerStats() {
+    const uptime = Date.now() - this.stats.startTime
     const stats = {
       totalRooms: this.rooms.size,
-      totalUsers: this.users.size,
+      activeUsers: this.users.size,
+      totalConnections: this.stats.totalConnections,
+      activeConnections: this.stats.activeConnections,
+      messagesCount: this.stats.messagesCount,
+      uptime: Math.floor(uptime / 1000), // بالثواني
+      memoryUsage: process.memoryUsage(),
       roomDetails: {}
     }
 
@@ -234,6 +287,24 @@ class LeqaaWebSocketServer {
     return stats
   }
 
+  // تنظيف دوري للاتصالات المعطلة
+  startCleanupInterval() {
+    setInterval(() => {
+      this.rooms.forEach((connections, roomId) => {
+        const activeConnections = new Set()
+        connections.forEach(conn => {
+          if (conn.readyState === WebSocket.OPEN) {
+            activeConnections.add(conn)
+          }
+        })
+        this.rooms.set(roomId, activeConnections)
+        
+        if (activeConnections.size === 0) {
+          this.rooms.delete(roomId)
+        }
+      })
+    }, 30000) // كل 30 ثانية
+  }
   stop() {
     if (this.wss) {
       this.wss.close()
@@ -249,6 +320,7 @@ class LeqaaWebSocketServer {
 if (require.main === module) {
   const server = new LeqaaWebSocketServer(8080)
   server.start()
+  server.startCleanupInterval()
 
   // إيقاف نظيف عند إنهاء العملية
   process.on('SIGINT', () => {
@@ -256,6 +328,12 @@ if (require.main === module) {
     server.stop()
     process.exit(0)
   })
+  
+  // طباعة الإحصائيات كل دقيقة
+  setInterval(() => {
+    const stats = server.getServerStats()
+    console.log(`[Leqaa] إحصائيات: ${stats.activeUsers} مستخدم، ${stats.totalRooms} غرفة، ${stats.messagesCount} رسالة`)
+  }, 60000)
 }
 
 module.exports = LeqaaWebSocketServer
