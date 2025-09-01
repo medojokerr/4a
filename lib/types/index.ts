@@ -222,12 +222,10 @@ export function validateRoomSettings(settings: RoomSettings, plan: RoomPlan): bo
   const planData = ROOM_PLANS.find(p => p.id === plan)
   if (!planData) return false
 
-  // التحقق من الحد الأقصى للمستخدمين
   if (settings.maxParticipants > planData.maxUsers) {
     return false
   }
 
-  // التحقق من الميزات المتاحة
   if (plan === "basic" && (settings.allowVideoChat || settings.allowFileSharing)) {
     return false
   }

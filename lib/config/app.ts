@@ -57,14 +57,6 @@ export const APP_CONFIG = {
     requireSpecialChars: true
   },
   
-  // إعدادات الإشعارات
-  notifications: {
-    sound: true,
-    desktop: true,
-    mobile: true,
-    email: false
-  },
-  
   // البلدان المدعومة
   supportedCountries: [
     { code: "SA", name: "السعودية", flag: "🇸🇦" },
@@ -72,19 +64,9 @@ export const APP_CONFIG = {
     { code: "EG", name: "مصر", flag: "🇪🇬" },
     { code: "JO", name: "الأردن", flag: "🇯🇴" },
     { code: "LB", name: "لبنان", flag: "🇱🇧" },
-    { code: "SY", name: "سوريا", flag: "🇸🇾" },
-    { code: "IQ", name: "العراق", flag: "🇮🇶" },
-    { code: "KW", name: "الكويت", flag: "🇰🇼" },
-    { code: "QA", name: "قطر", flag: "🇶🇦" },
-    { code: "BH", name: "البحرين", flag: "🇧🇭" },
-    { code: "OM", name: "عمان", flag: "🇴🇲" },
-    { code: "YE", name: "اليمن", flag: "🇾🇪" },
     { code: "MA", name: "المغرب", flag: "🇲🇦" },
     { code: "TN", name: "تونس", flag: "🇹🇳" },
     { code: "DZ", name: "الجزائر", flag: "🇩🇿" },
-    { code: "LY", name: "ليبيا", flag: "🇱🇾" },
-    { code: "SD", name: "السودان", flag: "🇸🇩" },
-    { code: "PS", name: "فلسطين", flag: "🇵🇸" },
     { code: "OTHER", name: "أخرى", flag: "🌍" }
   ]
 } as const
@@ -94,7 +76,7 @@ export const FEATURE_FLAGS = {
   enableFileSharing: true,
   enableGifts: true,
   enableScreenShare: true,
-  enableRecording: false, // قيد التطوير
-  enableAI: false, // قيد التطوير
-  enableMobileApp: false // قيد التطوير
+  enableRecording: false,
+  enableAI: false,
+  enableMobileApp: false
 } as const

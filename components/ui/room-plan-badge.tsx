@@ -18,7 +18,6 @@ const getPlanIcon = (planId: string) => {
 }
 
 export function RoomPlanBadge({ plan, size = "md", showIcon = true }: RoomPlanBadgeProps) {
-  // التعامل مع كلا النوعين من البيانات
   const planData = typeof plan === "string" 
     ? ROOM_PLANS.find(p => p.id === plan)
     : plan

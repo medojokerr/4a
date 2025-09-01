@@ -1,73 +1,36 @@
 // دوال التحقق من صحة البيانات
-import { z } from "zod"
+import { APP_CONFIG } from "@/lib/config/app"
 
-// مخططات التحقق
-export const userSchema = z.object({
-  username: z.string()
-    .min(3, "اسم المستخدم يجب أن يكون 3 أحرف على الأقل")
-    .max(20, "اسم المستخدم لا يجب أن يتجاوز 20 حرف")
-    .regex(/^[a-zA-Z0-9_]+$/, "اسم المستخدم يجب أن يحتوي على أحرف وأرقام فقط"),
-  
-  displayName: z.string()
-    .min(2, "الاسم المعروض يجب أن يكون حرفين على الأقل")
-    .max(30, "الاسم المعروض لا يجب أن يتجاوز 30 حرف"),
-  
-  email: z.string()
-    .email("البريد الإلكتروني غير صحيح")
-    .optional(),
-  
-  country: z.string()
-    .min(2, "اختر البلد")
-    .optional()
-})
-
-export const roomSchema = z.object({
-  name: z.string()
-    .min(3, "اسم الغرفة يجب أن يكون 3 أحرف على الأقل")
-    .max(50, "اسم الغرفة لا يجب أن يتجاوز 50 حرف"),
-  
-  description: z.string()
-    .max(200, "الوصف لا يجب أن يتجاوز 200 حرف")
-    .optional(),
-  
-  plan: z.enum(["basic", "silver", "gold", "premium"]),
-  
-  maxUsers: z.number()
-    .min(1, "يجب أن يكون هناك مستخدم واحد على الأقل")
-    .max(1000, "الحد الأقصى 1000 مستخدم")
-})
-
-export const messageSchema = z.object({
-  content: z.string()
-    .min(1, "الرسالة لا يمكن أن تكون فارغة")
-    .max(500, "الرسالة لا يجب أن تتجاوز 500 حرف"),
-  
-  type: z.enum(["text", "system", "reaction"]).default("text")
-})
 
 // دوال التحقق المساعدة
 export function validateUsername(username: string): { isValid: boolean; error?: string } {
-  try {
-    userSchema.pick({ username: true }).parse({ username })
-    return { isValid: true }
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return { isValid: false, error: error.errors[0].message }
-    }
-    return { isValid: false, error: "خطأ في التحقق" }
+  const { min, max } = APP_CONFIG.limits.usernameLength
+  
+  if (username.length < min) {
+    return { isValid: false, error: `اسم المستخدم يجب أن يكون ${min} أحرف على الأقل` }
   }
+  
+  if (username.length > max) {
+    return { isValid: false, error: `اسم المستخدم لا يجب أن يتجاوز ${max} حرف` }
+  }
+  
+  if (!/^[a-zA-Z0-9_]+$/.test(username)) {
+    return { isValid: false, error: "اسم المستخدم يجب أن يحتوي على أحرف وأرقام فقط" }
+  }
+  
+    return { isValid: true }
 }
 
 export function validateMessage(content: string): { isValid: boolean; error?: string } {
-  try {
-    messageSchema.parse({ content })
-    return { isValid: true }
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return { isValid: false, error: error.errors[0].message }
-    }
-    return { isValid: false, error: "خطأ في التحقق" }
+  if (!content.trim()) {
+    return { isValid: false, error: "الرسالة لا يمكن أن تكون فارغة" }
   }
+  
+  if (content.length > APP_CONFIG.limits.messageLength) {
+    return { isValid: false, error: `الرسالة لا يجب أن تتجاوز ${APP_CONFIG.limits.messageLength} حرف` }
+  }
+  
+    return { isValid: true }
 }
 
 export function sanitizeMessage(content: string): string {
@@ -78,19 +41,21 @@ export function sanitizeMessage(content: string): string {
   const trimmed = withoutHtml.trim().replace(/\s+/g, ' ')
   
   // تحديد الطول
-  return trimmed.substring(0, 500)
+  return trimmed.substring(0, APP_CONFIG.limits.messageLength)
 }
 
 export function validateRoomName(name: string): { isValid: boolean; error?: string } {
-  try {
-    roomSchema.pick({ name: true }).parse({ name })
-    return { isValid: true }
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return { isValid: false, error: error.errors[0].message }
-    }
-    return { isValid: false, error: "خطأ في التحقق" }
+  const { min, max } = APP_CONFIG.limits.roomNameLength
+  
+  if (name.length < min) {
+    return { isValid: false, error: `اسم الغرفة يجب أن يكون ${min} أحرف على الأقل` }
   }
+  
+  if (name.length > max) {
+    return { isValid: false, error: `اسم الغرفة لا يجب أن يتجاوز ${max} حرف` }
+  }
+  
+    return { isValid: true }
 }
 
 // فلترة الكلمات غير المناسبة

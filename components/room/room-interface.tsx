@@ -13,10 +13,9 @@ import { RoomPlanBadge } from "@/components/ui/room-plan-badge"
 import { GuestEntry } from "@/components/guest/guest-entry"
 import { MediaControls } from "@/components/media/media-controls"
 import { InteractiveReactions } from "@/components/room/interactive-reactions"
-import { useRoomState } from "@/lib/hooks/use-room-state"
+import { useRoom } from "@/lib/hooks/use-room"
 import { useMediaStream } from "@/hooks/use-media-stream"
 import { validateMessage, sanitizeMessage } from "@/lib/utils/validation"
-import { performanceMonitor } from "@/lib/utils/performance"
 import type { Room, User } from "@/lib/types"
 import {
   Send,
@@ -46,7 +45,7 @@ export function RoomInterface({ room, user, onUserJoin }: RoomInterfaceProps) {
   const [isInCall, setIsInCall] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   
-  const roomState = useRoomState(room.id, user)
+  const roomState = useRoom(room.id, user)
   const [mediaState, mediaControls] = useMediaStream()
 
   // التمرير التلقائي للرسائل الجديدة
@@ -68,9 +67,7 @@ export function RoomInterface({ room, user, onUserJoin }: RoomInterfaceProps) {
 
     const sanitized = sanitizeMessage(newMessage)
     
-    performanceMonitor.measureTime('send-message', () => {
-      roomState.sendMessage(sanitized)
-    })
+    roomState.sendMessage(sanitized)
     
     setNewMessage("")
   }

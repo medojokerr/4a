@@ -1,29 +1,27 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { getWebSocketClient } from "@/lib/websocket/client"
+import { useWebSocket } from "./use-websocket"
 import type { Room, User, Message, RoomParticipant } from "@/lib/types"
 
 interface RoomState {
   room: Room | null
   participants: RoomParticipant[]
   messages: Message[]
-  isConnected: boolean
   isLoading: boolean
   error: string | null
 }
 
-export function useRoomState(roomId: string, user: User | null) {
+export function useRoom(roomId: string, user: User | null) {
   const [state, setState] = useState<RoomState>({
     room: null,
     participants: [],
     messages: [],
-    isConnected: false,
     isLoading: true,
     error: null
   })
 
-  const wsClient = getWebSocketClient()
+  const websocket = useWebSocket()
 
   const updateState = useCallback((updates: Partial<RoomState>) => {
     setState(prev => ({ ...prev, ...updates }))
@@ -68,45 +66,9 @@ export function useRoomState(roomId: string, user: User | null) {
     }
   }, [roomId, updateState])
 
-  // الاتصال بالغرفة
-  const connectToRoom = useCallback(async () => {
-    if (!user) return
-
-    try {
-      await wsClient.connect()
-      
-      wsClient.on('user-joined', (participant: RoomParticipant) => {
-        setState(prev => ({
-          ...prev,
-          participants: [...prev.participants, participant]
-        }))
-      })
-
-      wsClient.on('user-left', (data: { userId: string }) => {
-        setState(prev => ({
-          ...prev,
-          participants: prev.participants.filter(p => p.userId !== data.userId)
-        }))
-      })
-
-      wsClient.on('new-message', (message: Message) => {
-        setState(prev => ({
-          ...prev,
-          messages: [...prev.messages, message]
-        }))
-      })
-
-      wsClient.send('join-room', { roomId, user })
-      updateState({ isConnected: true })
-
-    } catch (error) {
-      updateState({ error: "فشل في الاتصال بالغرفة" })
-    }
-  }, [user, roomId, wsClient, updateState])
-
   // إرسال رسالة
   const sendMessage = useCallback((content: string) => {
-    if (!user || !state.isConnected || !content.trim()) return
+    if (!user || !websocket.isConnected || !content.trim()) return
 
     const message: Message = {
       id: Date.now().toString(),
@@ -119,34 +81,77 @@ export function useRoomState(roomId: string, user: User | null) {
       type: "text"
     }
 
-    wsClient.send('send-message', { roomId, message })
-  }, [user, roomId, state.isConnected, wsClient])
+    websocket.send('send-message', { roomId, message })
+  }, [user, roomId, websocket])
+
+  // الانضمام للغرفة
+  const joinRoom = useCallback(() => {
+    if (user && websocket.isConnected) {
+      websocket.send('join-room', { roomId, user })
+    }
+  }, [user, roomId, websocket])
 
   // مغادرة الغرفة
   const leaveRoom = useCallback(() => {
     if (user) {
-      wsClient.send('leave-room', { roomId, userId: user.id })
+      websocket.send('leave-room', { roomId, userId: user.id })
     }
-    updateState({ isConnected: false })
-  }, [user, roomId, wsClient, updateState])
+  }, [user, roomId, websocket])
+
+  // إعداد مستمعي الأحداث
+  useEffect(() => {
+    const handleUserJoined = (participant: RoomParticipant) => {
+      setState(prev => ({
+        ...prev,
+        participants: [...prev.participants, participant]
+      }))
+    }
+
+    const handleUserLeft = (data: { userId: string }) => {
+      setState(prev => ({
+        ...prev,
+        participants: prev.participants.filter(p => p.userId !== data.userId)
+      }))
+    }
+
+    const handleNewMessage = (message: Message) => {
+      setState(prev => ({
+        ...prev,
+        messages: [...prev.messages, message]
+      }))
+    }
+
+    websocket.on('user-joined', handleUserJoined)
+    websocket.on('user-left', handleUserLeft)
+    websocket.on('new-message', handleNewMessage)
+
+    return () => {
+      websocket.off('user-joined', handleUserJoined)
+      websocket.off('user-left', handleUserLeft)
+      websocket.off('new-message', handleNewMessage)
+    }
+  }, [websocket])
 
   useEffect(() => {
     loadRoom()
   }, [loadRoom])
 
   useEffect(() => {
-    if (user && state.room) {
-      connectToRoom()
+    if (user && state.room && !websocket.isConnected) {
+      websocket.connect().then(() => {
+        joinRoom()
+      })
     }
 
     return () => {
       leaveRoom()
     }
-  }, [user, state.room, connectToRoom, leaveRoom])
+  }, [user, state.room, websocket, joinRoom, leaveRoom])
 
   return {
     ...state,
     sendMessage,
+    joinRoom,
     leaveRoom,
     refreshRoom: loadRoom
   }
